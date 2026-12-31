@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.configureAppCheck
 import com.example.playback.NytheriaPlaybackManager
 import com.example.ui.components.AiDjDialog
+import com.example.ui.components.AuraDynamicIsland
 import com.example.ui.components.EqualizerDialog
 import com.example.ui.components.FloatingGlassBottomBar
 import com.example.ui.components.LiveBackground
@@ -102,6 +103,20 @@ private fun NytheriaAppRoot(vm: NytheriaViewModel = viewModel()) {
     // Runtime permission launcher for MediaStore device scanning
     val scanPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.scanDeviceMedia()
+    }
+
+    // Runtime permission launcher for Android 13+ notification panel & lock screen card
+    val notifPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.showNotificationPanelNow()
+    }
+
+    val requestShowNotification = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (granted) vm.showNotificationPanelNow() else notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            vm.showNotificationPanelNow()
+        }
     }
 
     val requestScan = {
@@ -196,6 +211,7 @@ private fun NytheriaAppRoot(vm: NytheriaViewModel = viewModel()) {
                                 onToggleShuffle = { NytheriaPlaybackManager.toggleShuffle() },
                                 onCycleRepeat = { NytheriaPlaybackManager.cycleRepeat() },
                                 onToggleVideoMode = { NytheriaPlaybackManager.toggleVideoMode() },
+                                onSelectSpeed = { spd, label -> NytheriaPlaybackManager.setPlaybackSpeed(spd, label) },
                                 onSelectTrack = { NytheriaPlaybackManager.playTrack(it) },
                                 onAnalyzeAiMood = { vm.analyzeCurrentTrackMood() },
                                 onOpenEq = { showEqDialog = true },
@@ -220,12 +236,41 @@ private fun NytheriaAppRoot(vm: NytheriaViewModel = viewModel()) {
                                 onPickImage = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                 onPickVideo = { videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                                 onOpenLockPreview = { showLockPreview = true },
+                                onLaunchRealLockScreen = {
+                                    context.startActivity(Intent(context, LockScreenActivity::class.java))
+                                },
+                                onShowNotification = requestShowNotification,
                                 onOpenEq = { showEqDialog = true },
                                 onOpenTimer = { showTimerDialog = true },
-                                onApplyChanges = { vm.updateSettings(settings) }
+                                onApplyChanges = {
+                                    vm.updateSettings(settings)
+                                    requestShowNotification()
+                                }
                             )
                         }
                     }
+                }
+            }
+
+            // Floating Aura Dynamic Island when playing on non-player screens
+            if ((currentTab != NytheriaTab.PLAYER || showSearch) && playback.isPlaying) {
+                playback.currentTrack?.let { track ->
+                    AuraDynamicIsland(
+                        track = track,
+                        isPlaying = playback.isPlaying,
+                        bassLevel = playback.bassLevel,
+                        lyricText = playback.currentLyricText,
+                        speedLabel = playback.speedLabel,
+                        onClickOpenPlayer = {
+                            showSearch = false
+                            currentTab = NytheriaTab.PLAYER
+                        },
+                        onTogglePlay = { NytheriaPlaybackManager.togglePlayPause() },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .windowInsetsPadding(WindowInsets.statusBars)
+                            .padding(top = 6.dp)
+                    )
                 }
             }
 

@@ -58,8 +58,17 @@ class NytheriaViewModel(application: Application) : AndroidViewModel(application
     fun updateSettings(newSettings: NytheriaSettings) {
         viewModelScope.launch {
             settingsStore.save(newSettings)
+            NytheriaPlaybackManager.setLockScreenEnabled(newSettings.lockScreenControls)
             WidgetStateHelper.saveWallpaperPrefs(getApplication(), newSettings.backgroundPreset, newSettings.widgetOpacity)
+            if (newSettings.lockScreenControls) {
+                NytheriaPlaybackManager.showNotificationNow(getApplication())
+            }
         }
+    }
+
+    fun showNotificationPanelNow() {
+        NytheriaPlaybackManager.showNotificationNow(getApplication())
+        toast("Controles enviados al panel de notificaciones")
     }
 
     fun updateEqBand(index: Int, value: Float) {

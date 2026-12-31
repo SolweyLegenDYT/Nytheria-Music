@@ -178,6 +178,90 @@ fun LiveWaveformBars(
 }
 
 @Composable
+fun AuraDynamicIsland(
+    track: MediaItem,
+    isPlaying: Boolean,
+    bassLevel: Float,
+    lyricText: String,
+    speedLabel: String,
+    onClickOpenPlayer: () -> Unit,
+    onTogglePlay: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalNytheriaTokens.current
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .clickable(onClick = onClickOpenPlayer)
+            .testTag("aura_dynamic_island"),
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xE80A0716),
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.horizontalGradient(
+                listOf(tokens.accent.copy(alpha = 0.85f), tokens.secondary.copy(alpha = 0.75f))
+            )
+        ),
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MediaArtImage(
+                drawableRes = track.coverRes,
+                contentDescription = track.title,
+                modifier = Modifier.size(30.dp),
+                shape = CircleShape
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${track.title} • $speedLabel",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (lyricText.isNotBlank()) {
+                    Text(
+                        text = "♪ $lyricText",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            LiveWaveformBars(
+                isPlaying = isPlaying,
+                bassLevel = bassLevel,
+                barCount = 6,
+                modifier = Modifier.width(24.dp).height(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(tokens.accent, tokens.secondary)))
+                    .clickable(onClick = onTogglePlay),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun MiniPlayerBar(
     track: MediaItem,
     isPlaying: Boolean,

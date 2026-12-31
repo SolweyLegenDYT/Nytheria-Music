@@ -4,8 +4,15 @@ import android.net.Uri
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,6 +104,7 @@ fun PlayerScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onToggleVideoMode: () -> Unit,
+    onSelectSpeed: (Float, String) -> Unit,
     onSelectTrack: (MediaItem) -> Unit,
     onAnalyzeAiMood: () -> Unit,
     onOpenEq: () -> Unit,
@@ -165,35 +173,75 @@ fun PlayerScreen(
             }
         }
 
-        // Floating 3D Glass Cover OR Live Video View
+        // Floating 3D Glass Cover OR Live Video View with Radial Neon Spectrum Ring
         item {
+            val ringInf = rememberInfiniteTransition(label = "radial_ring")
+            val ringAngle by ringInf.animateFloat(
+                initialValue = 0f,
+                targetValue = 6.28318f,
+                animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+                label = "ring_angle"
+            )
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.76f)
+                    .fillMaxWidth()
                     .aspectRatio(1f)
-                    .graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                        rotationY = tiltY
-                        cameraDistance = 14f * density
-                    }
-                    .shadow(
-                        elevation = (12f + playback.bassLevel * 20f).dp,
-                        shape = RoundedCornerShape(30.dp),
-                        ambientColor = tokens.accent,
-                        spotColor = tokens.secondary
-                    )
-                    .clip(RoundedCornerShape(30.dp))
-                    .border(
-                        width = 2.dp,
-                        brush = Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.75f), tokens.accent, tokens.secondary)
-                        ),
-                        shape = RoundedCornerShape(30.dp)
-                    )
-                    .clickable { showLyricsOverlay = !showLyricsOverlay },
+                    .padding(6.dp),
                 contentAlignment = Alignment.Center
             ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+                    val baseRadius = size.minDimension * 0.39f
+                    val bars = 48
+                    for (i in 0 until bars) {
+                        val angle = (i.toFloat() / bars) * 6.28318f + ringAngle * 0.25f
+                        val wave = if (playback.isPlaying) {
+                            (kotlin.math.sin(ringAngle * 2f + i * 0.65f) * 0.5f + 0.5f) * (0.35f + playback.bassLevel * 0.65f)
+                        } else {
+                            0.14f
+                        }
+                        val barLen = size.minDimension * (0.025f + wave * 0.085f)
+                        val cosA = kotlin.math.cos(angle.toDouble()).toFloat()
+                        val sinA = kotlin.math.sin(angle.toDouble()).toFloat()
+                        val start = androidx.compose.ui.geometry.Offset(center.x + cosA * baseRadius, center.y + sinA * baseRadius)
+                        val end = androidx.compose.ui.geometry.Offset(center.x + cosA * (baseRadius + barLen), center.y + sinA * (baseRadius + barLen))
+                        val frac = i.toFloat() / bars
+                        val col = Color(
+                            red = tokens.accent.red + (tokens.secondary.red - tokens.accent.red) * frac,
+                            green = tokens.accent.green + (tokens.secondary.green - tokens.accent.green) * frac,
+                            blue = tokens.accent.blue + (tokens.secondary.blue - tokens.accent.blue) * frac,
+                            alpha = if (playback.isPlaying) 0.90f else 0.45f
+                        )
+                        drawLine(color = col, start = start, end = end, strokeWidth = 4f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.73f)
+                        .aspectRatio(1f)
+                        .graphicsLayer {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                            rotationY = tiltY
+                            cameraDistance = 14f * density
+                        }
+                        .shadow(
+                            elevation = (12f + playback.bassLevel * 20f).dp,
+                            shape = RoundedCornerShape(30.dp),
+                            ambientColor = tokens.accent,
+                            spotColor = tokens.secondary
+                        )
+                        .clip(RoundedCornerShape(30.dp))
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.linearGradient(
+                                listOf(Color.White.copy(alpha = 0.75f), tokens.accent, tokens.secondary)
+                            ),
+                            shape = RoundedCornerShape(30.dp)
+                        )
+                        .clickable { showLyricsOverlay = !showLyricsOverlay },
+                    contentAlignment = Alignment.Center
+                ) {
                 if (playback.isVideoMode && track.contentUri != null) {
                     AndroidView(
                         factory = { ctx ->
@@ -259,6 +307,7 @@ fun PlayerScreen(
                         }
                     }
                 }
+            }
             }
         }
 
@@ -399,6 +448,36 @@ fun PlayerScreen(
                         border = BorderStroke(1.dp, if (active) tokens.secondary else tokens.glassBorder)
                     ) {
                         Text(mode.label, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    }
+                }
+            }
+        }
+
+        // Speed / Vibe Engine: Slowed | Chill | Normal | Nightcore
+        item {
+            val speedPresets = listOf(
+                Triple(0.85f, "0.85x", "Slowed"),
+                Triple(0.92f, "0.92x", "Chill"),
+                Triple(1.0f, "1.0x", "Normal"),
+                Triple(1.18f, "1.18x", "Nightcore")
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(speedPresets) { (spd, badge, title) ->
+                    val active = playback.speedLabel == badge
+                    Surface(
+                        modifier = Modifier
+                            .clickable { onSelectSpeed(spd, badge) }
+                            .testTag("player_speed_$title"),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (active) tokens.secondary.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.06f),
+                        border = BorderStroke(1.dp, if (active) tokens.secondary else tokens.glassBorder)
+                    ) {
+                        Text(
+                            text = "$title ($badge)",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) tokens.secondary else Color.White.copy(alpha = 0.85f)
+                        )
                     }
                 }
             }

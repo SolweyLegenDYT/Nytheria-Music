@@ -32,6 +32,9 @@ data class PlaybackState(
     val repeatMode: Int = 0, // 0 off, 1 all, 2 one
     val isVideoMode: Boolean = false,
     val bassLevel: Float = 0.35f,
+    val playbackSpeed: Float = 1.0f,
+    val speedLabel: String = "1.0x",
+    val lockScreenEnabled: Boolean = true,
     val sleepTimerRemainingSec: Int? = null,
     val widgetTabSearch: Boolean = false,
     val widgetSearchQuery: String = ""
@@ -39,6 +42,14 @@ data class PlaybackState(
     val currentTrack: MediaItem? get() = queue.getOrNull(currentIndex)
     val progress: Float
         get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+    val currentLyricText: String
+        get() {
+            val lyrics = currentTrack?.lyrics ?: return ""
+            if (lyrics.isEmpty()) return ""
+            val cycle = (lyrics.last().timestampMs + 8000L).coerceAtLeast(1L)
+            val looped = positionMs % cycle
+            return lyrics.lastOrNull { it.timestampMs <= looped }?.text ?: lyrics.first().text
+        }
 }
 
 object NytheriaPlaybackManager {
@@ -189,6 +200,43 @@ object NytheriaPlaybackManager {
         _state.update { it.copy(sleepTimerRemainingSec = minutes?.let { m -> m * 60 }) }
     }
 
+    fun setPlaybackSpeed(speed: Float, label: String) {
+        val clamped = speed.coerceIn(0.6f, 1.5f)
+        _state.update { it.copy(playbackSpeed = clamped, speedLabel = label) }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            runCatching {
+                mediaPlayer?.let { mp ->
+                    if (mp.isPlaying) {
+                        mp.playbackParams = mp.playbackParams.setSpeed(clamped).setPitch(clamped)
+                    }
+                }
+            }
+        }
+        pushWidgetsAndService(force = true)
+    }
+
+    fun setLockScreenEnabled(enabled: Boolean) {
+        _state.update { it.copy(lockScreenEnabled = enabled) }
+        val ctx = appContext ?: return
+        if (enabled) {
+            showNotificationNow(ctx)
+        }
+    }
+
+    fun showNotificationNow(context: Context) {
+        init(context)
+        runCatching {
+            val intent = Intent(context, NytheriaPlaybackService::class.java).apply {
+                action = NytheriaPlaybackService.ACTION_SHOW_NOW
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && _state.value.isPlaying) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+    }
+
     fun setWidgetTabSearch(searchMode: Boolean) {
         _state.update { it.copy(widgetTabSearch = searchMode) }
         pushWidgetsAndService(force = true)
@@ -216,7 +264,15 @@ object NytheriaPlaybackManager {
                     setDataSource(ctx, Uri.parse(uriString))
                     setOnPreparedListener { mp ->
                         _state.update { it.copy(durationMs = mp.duration.toLong().coerceAtLeast(1000L)) }
-                        if (autoPlay) mp.start()
+                        if (autoPlay) {
+                            mp.start()
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                val spd = _state.value.playbackSpeed
+                                if (spd != 1.0f) {
+                                    runCatching { mp.playbackParams = mp.playbackParams.setSpeed(spd).setPitch(spd) }
+                                }
+                            }
+                        }
                         pushWidgetsAndService(force = true)
                     }
                     setOnCompletionListener {
@@ -259,11 +315,11 @@ object NytheriaPlaybackManager {
                 val nextPos = if (hasRealPlayer) {
                     runCatching { mediaPlayer?.currentPosition?.toLong() ?: s.positionMs }.getOrDefault(s.positionMs)
                 } else {
-                    s.positionMs + 200L
+                    s.positionMs + (200L * s.playbackSpeed).toLong()
                 }
 
-                // Bass envelope synced loosely to track BPM for visual glow
-                val bpm = (track?.bpm ?: 118).coerceIn(60, 190)
+                // Bass envelope synced loosely to track BPM and speed preset
+                val bpm = ((track?.bpm ?: 118) * s.playbackSpeed).toInt().coerceIn(55, 220)
                 val beatPhase = ((nextPos * bpm) / 60_000.0) % 1.0
                 val bass = (Math.pow(1.0 - beatPhase, 2.2) * 0.85 + 0.15).toFloat().coerceIn(0f, 1f)
 

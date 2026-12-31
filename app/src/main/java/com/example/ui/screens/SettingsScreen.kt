@@ -78,6 +78,8 @@ fun SettingsScreen(
     onPickImage: () -> Unit,
     onPickVideo: () -> Unit,
     onOpenLockPreview: () -> Unit,
+    onLaunchRealLockScreen: () -> Unit,
+    onShowNotification: () -> Unit,
     onOpenEq: () -> Unit,
     onOpenTimer: () -> Unit,
     onApplyChanges: () -> Unit,
@@ -376,11 +378,29 @@ fun SettingsScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
-                            onClick = onOpenLockPreview,
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            onClick = onShowNotification,
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_show_notif_button"),
+                            colors = ButtonDefaults.buttonColors(containerColor = tokens.accent.copy(alpha = 0.35f)),
+                            border = BorderStroke(1.dp, tokens.secondary)
+                        ) {
+                            Text("Panel Notific.", maxLines = 1, color = Color.White)
+                        }
+                        Button(
+                            onClick = onLaunchRealLockScreen,
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_real_lock_button"),
                             colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.14f))
                         ) {
-                            Text("Ver pantalla llena", maxLines = 1)
+                            Text("Bloqueo Real", maxLines = 1, color = Color.White)
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = onOpenLockPreview,
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.10f))
+                        ) {
+                            Text("Vista previa", maxLines = 1)
                         }
                         Button(
                             onClick = onApplyChanges,
