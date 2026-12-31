@@ -1,0 +1,6 @@
+{
+  "name": "Nytheria",
+  "description": "Next-gen cinematic music and video player with customizable live backgrounds, Musicolet-style 4x3 widgets, karaoke lyrics, and AI playlists.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Nytheria</string>
+    <string name="widget_compact_name">Nytheria 3x1 Compacto</string>
+    <string name="widget_advanced_name">Nytheria 4x1 Avanzado</string>
+    <string name="widget_full_name">Nytheria 4x3 Completo</string>
+    <string name="widget_tab_search">Búsqueda</string>
+    <string name="widget_tab_queue">Cola actual</string>
+    <string name="widget_search_hint">Buscar canciones o videos…</string>
+    <string name="notification_channel_name">Reproducción de Nytheria</string>
+</resources>
